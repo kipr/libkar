@@ -8,8 +8,8 @@ plus dev tools and the Claude Code and Codex CLIs.
 The image is the `dev` stage of the repo's root `Dockerfile`:
 
 - `toolchain` stage (shared with the builder image): `cmake`, `make`,
-  `gcc/g++-aarch64-linux-gnu`, `qt6-base-dev:arm64`.
-- `dev` stage adds: fish, git, ripgrep, fd, fzf, jq, curl, wget, `file`,
+  `gcc/g++-aarch64-linux-gnu`, `qt6-base-dev:arm64`, `dpkg-dev`, `file`.
+- `dev` stage adds: fish, git, ripgrep, fd, fzf, jq, curl, wget,
   bubblewrap, Node.js (for Codex), the Codex CLI, and the Claude Code CLI.
 - User `code` (UID 1000, home `/home/code`, shell fish).
 
@@ -35,15 +35,14 @@ Rebuild the container after changing the `Dockerfile` or `devcontainer.json`.
 ```sh
 cmake -Bbuild -DCMAKE_TOOLCHAIN_FILE=toolchain/aarch64-linux-gnu.cmake .
 cmake --build build -j "$(nproc)"
-cd build && cpack   # produces libkar-<version>-Linux.deb (arm64)
+cd build && DEB_HOST_ARCH=arm64 cpack -G DEB  # produces libkar_<version>_arm64.deb
 ```
 
 The library lands in `lib/libkar.so`; `file lib/libkar.so` should report
 `ARM aarch64`.
 
-If `build/` was configured by the README's `docker run` build (source at
-`/src`), CMake refuses to reuse it here because the source path differs
-(`/workspaces/libkar`). Delete `build/` or use another build directory.
+The README's `docker run` build uses `build/ci` so its CMake cache (with source
+paths under `/src`) stays separate from the devcontainer build.
 
 ## Agent CLIs
 

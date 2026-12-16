@@ -6,6 +6,8 @@ RUN dpkg --add-architecture arm64 \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
         cmake \
+        dpkg-dev \
+        file \
         g++-aarch64-linux-gnu \
         gcc-aarch64-linux-gnu \
         make \
@@ -16,11 +18,10 @@ RUN dpkg --add-architecture arm64 \
 # Selected with `--target dev`; see .devcontainer/README.md.
 FROM toolchain AS dev
 
-# file: inspect cross-compiled binaries (`file lib/libkar.so`).
 # nodejs/npm: needed to install the Codex CLI.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        bubblewrap ca-certificates curl fd-find file fish fzf git jq \
+        bubblewrap ca-certificates curl fd-find fish fzf git jq \
         nodejs npm openssh-client ripgrep wget \
     && ln -s "$(command -v fdfind)" /usr/local/bin/fd \
     && rm -rf /var/lib/apt/lists/*

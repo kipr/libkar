@@ -1,0 +1,87 @@
+name: Debian package
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Build Debian 13 toolchain image
+        run: docker build --target builder --tag libkar-builder .
+      - name: Build ARM64 package
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" \
+            --mount "type=bind,source=$PWD,target=/src" --workdir /src \
+            libkar-builder sh -ec '
+              cmake -S . -B build/ci -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_TOOLCHAIN_FILE=toolchain/aarch64-linux-gnu.cmake
+              cmake --build build/ci --parallel
+              DEB_HOST_ARCH=arm64 cpack -G DEB --config build/ci/CPackConfig.cmake -B build/deb
+            '
+      - name: Verify Debian package
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          set -- build/deb/*.deb
+          if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+            echo 'Expected exactly one Debian package in build/deb' >&2
+            exit 1
+          fi
+          sh scripts/verify-deb.sh "$1" "$RELEASE_TAG"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: libkar-deb-arm64
+          path: build/deb/*.deb
+          if-no-files-found: error
+
+  smoke-install:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: libkar-deb-arm64
+          path: package
+      - name: Install and run on Debian 13 ARM64
+        run: |
+          docker run --rm --mount "type=bind,source=$PWD/package,target=/packages,readonly" \
+            --workdir /tmp debian:13.6 sh -ec '
+              apt-get update
+              set -- /packages/*.deb
+              # Install dependencies first so their triggers cannot mask a missing ldconfig trigger.
+              apt-get satisfy -y --no-install-recommends "$(dpkg-deb -f "$1" Depends)"
+              apt-get install -y --no-install-recommends "$1"
+              kissarchive --create smoke 1.0
+              test -s smoke-1.0.kiss
+            '
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: smoke-install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: libkar-deb-arm64
+          path: package
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" package/*.deb \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
