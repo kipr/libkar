@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+# Use the public mirror to avoid Docker Hub token requests in CI.
+env:
+  DEBIAN_IMAGE: mirror.gcr.io/library/debian:13.6
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -18,7 +22,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build Debian 13 toolchain image
-        run: docker build --target builder --tag libkar-builder .
+        run: |
+          docker build --build-arg DEBIAN_IMAGE="$DEBIAN_IMAGE" \
+            --target builder --tag libkar-builder .
       - name: Build ARM64 package
         run: |
           docker run --rm --user "$(id -u):$(id -g)" \
@@ -57,7 +63,7 @@ jobs:
       - name: Install and run on Debian 13 ARM64
         run: |
           docker run --rm --mount "type=bind,source=$PWD/package,target=/packages,readonly" \
-            --workdir /tmp debian:13.6 sh -ec '
+            --workdir /tmp "$DEBIAN_IMAGE" sh -ec '
               apt-get update
               set -- /packages/*.deb
               # Install dependencies first so their triggers cannot mask a missing ldconfig trigger.

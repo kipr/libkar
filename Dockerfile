@@ -1,6 +1,7 @@
 # Cross-compile toolchain for the Wombat (aarch64, Debian 13 / Qt 6).
 # Pinned to Debian 13 to match the Wombat's OS and its Qt 6 version.
-FROM debian:13.6 AS toolchain
+ARG DEBIAN_IMAGE=debian:13.6
+FROM ${DEBIAN_IMAGE} AS toolchain
 
 RUN dpkg --add-architecture arm64 \
     && apt-get update \
