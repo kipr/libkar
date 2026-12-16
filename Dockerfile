@@ -1,11 +1,14 @@
 # Cross-compile toolchain for the Wombat (aarch64, Debian 13 / Qt 6).
 # Pinned to Debian 13 to match the Wombat's OS and its Qt 6 version.
-FROM debian:13.6 AS toolchain
+ARG DEBIAN_IMAGE=debian:13.6
+FROM ${DEBIAN_IMAGE} AS toolchain
 
 RUN dpkg --add-architecture arm64 \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
         cmake \
+        dpkg-dev \
+        file \
         g++-aarch64-linux-gnu \
         gcc-aarch64-linux-gnu \
         make \
@@ -16,11 +19,10 @@ RUN dpkg --add-architecture arm64 \
 # Selected with `--target dev`; see .devcontainer/README.md.
 FROM toolchain AS dev
 
-# file: inspect cross-compiled binaries (`file lib/libkar.so`).
 # nodejs/npm: needed to install the Codex CLI.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        bubblewrap ca-certificates curl fd-find file fish fzf git jq \
+        bubblewrap ca-certificates curl fd-find fish fzf git jq \
         nodejs npm openssh-client ripgrep wget \
     && ln -s "$(command -v fdfind)" /usr/local/bin/fd \
     && rm -rf /var/lib/apt/lists/*
