@@ -19,13 +19,13 @@ if(WIN32 AND CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
 set(CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR}/../prefix)
 endif()
 
-install(FILES ${INCLUDES} DESTINATION include/kar) 
-install(TARGETS kar DESTINATION lib) 
+install(FILES ${INCLUDES} DESTINATION include/kar)
+install(TARGETS kar DESTINATION lib)
 
 if(APPLE)
 set(OSX_INSTALL_NAMES_SCRIPT "${libkar_SOURCE_DIR}/scripts/osx_install_names.sh")
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -headerpad_max_install_names")
-add_custom_target(osx_install_names ALL 
+add_custom_target(osx_install_names ALL
 	COMMAND sh ${OSX_INSTALL_NAMES_SCRIPT} ${LIBRARY_OUTPUT_PATH}/libkar.dylib
     ${_qt5Core_install_prefix}/lib
 		QtCore.framework/Versions/5/QtCore
@@ -39,5 +39,5 @@ set(CPACK_GENERATOR "DEB")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "KIPR")
 set(CPACK_PACKAGING_INSTALL_PREFIX /usr/local/)
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE arm64)
-set((CPACK_DEBIAN_PACKAGE_DEPENDS "libqt6core6t64 (>= 6.8.0), libc6, libgcc-s1, libstdc++6"))
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 include(CPack)
